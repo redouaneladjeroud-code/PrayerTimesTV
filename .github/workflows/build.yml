@@ -1,5 +1,8 @@
+
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -13,8 +16,18 @@ jobs:
         with:
           gradle-version: "8.7"
       - run: unzip -q PrayerTimesTV.zip
+      - run: |
+          if [ -f adhan_fajr.mp3 ]; then cp adhan_fajr.mp3 PrayerTimesTV/app/src/main/assets/adhan_fajr.mp3; fi
       - run: cd PrayerTimesTV && gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: PrayerTimesTV-apk
           path: PrayerTimesTV/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp PrayerTimesTV/app/build/outputs/apk/debug/app-debug.apk PrayerTimesTV.apk
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest PrayerTimesTV.apk --target "${{ github.sha }}" --title "PrayerTimesTV" --notes "آخر نسخة من التطبيق" --latest
